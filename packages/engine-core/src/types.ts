@@ -41,7 +41,7 @@ export const DEFAULT_ANALYSIS_OPTIONS: AnalysisOptions = {
 };
 
 export const RANK_COLORS: Record<1 | 2 | 3, string> = {
-  1: '#2563EB', // Blue
-  2: '#F59E0B', // Orange
-  3: '#EF4444', // Red
+  1: '#2563EB', // Blue (Best move)
+  2: '#EAB308', // Yellow (Moderate / Okay move)
+  3: '#EF4444', // Red (Less accurate move)
 };

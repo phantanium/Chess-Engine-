@@ -1,4 +1,5 @@
 import {
+  RANK_COLORS,
   buildArrowGeometry,
   type BoardOrientation,
   type PvLine,
@@ -8,10 +9,12 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export class SvgBoardOverlay {
   private svg: SVGSVGElement;
+  private currentContainer: HTMLElement | null = null;
 
   constructor(container: HTMLElement) {
     this.svg = document.createElementNS(SVG_NS, 'svg');
     this.svg.setAttribute('viewBox', '0 0 800 800');
+    this.svg.setAttribute('data-chess-overlay', 'true');
     Object.assign(this.svg.style, {
       position: 'absolute',
       inset: '0',
@@ -21,14 +24,34 @@ export class SvgBoardOverlay {
       zIndex: '999',
     });
 
+    this.attach(container);
+  }
+
+  public attach(container: HTMLElement): void {
+    if (this.currentContainer === container && this.svg.isConnected) {
+      return;
+    }
     if (getComputedStyle(container).position === 'static') {
       container.style.position = 'relative';
     }
     container.appendChild(this.svg);
+    this.currentContainer = container;
+  }
+
+  public containsNode(node: Node): boolean {
+    return node === this.svg || this.svg.contains(node);
+  }
+
+  public isAttachedTo(container: HTMLElement): boolean {
+    return this.currentContainer === container && this.svg.isConnected;
   }
 
   public setVisible(visible: boolean): void {
     this.svg.style.display = visible ? 'block' : 'none';
+  }
+
+  public clear(): void {
+    this.svg.innerHTML = '';
   }
 
   public render(
@@ -38,10 +61,13 @@ export class SvgBoardOverlay {
   ): void {
     this.svg.innerHTML = '';
 
+    if (lines.length === 0) {
+      return;
+    }
+
     const defs = document.createElementNS(SVG_NS, 'defs');
-    (['1', '2', '3'] as const).forEach((rank) => {
-      const color =
-        rank === '1' ? '#2563EB' : rank === '2' ? '#F59E0B' : '#EF4444';
+    ([1, 2, 3] as const).forEach((rank) => {
+      const color = RANK_COLORS[rank];
       const marker = document.createElementNS(SVG_NS, 'marker');
       marker.setAttribute('id', `ext-arrow-${rank}`);
       marker.setAttribute('markerWidth', '4');
@@ -57,8 +83,11 @@ export class SvgBoardOverlay {
     });
     this.svg.appendChild(defs);
 
-    const arrows = lines
-      .slice(0, visibleCount)
+    const sortedLines = [...lines]
+      .sort((a, b) => a.multipv - b.multipv)
+      .slice(0, visibleCount);
+
+    const arrows = sortedLines
       .map((l) =>
         buildArrowGeometry(
           l.bestMove,
@@ -107,7 +136,7 @@ export class SvgBoardOverlay {
       text.setAttribute('x', '0');
       text.setAttribute('y', '4');
       text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('fill', '#FFFFFF');
+      text.setAttribute('fill', arrow.rank === 2 ? '#0F172A' : '#FFFFFF');
       text.setAttribute('font-size', '13');
       text.setAttribute('font-weight', '700');
       text.textContent = `${arrow.probability}%`;
@@ -120,5 +149,6 @@ export class SvgBoardOverlay {
 
   public destroy(): void {
     this.svg.remove();
+    this.currentContainer = null;
   }
 }
