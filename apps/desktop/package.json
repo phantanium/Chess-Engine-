@@ -1,0 +1,38 @@
+{
+  "name": "desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local Chess Analysis Desktop App with Transparent Overlay & Screen Capture",
+  "author": "Chess Analysis Suite",
+  "main": "dist/main.js",
+  "scripts": {
+    "dev": "tsc && electron .",
+    "build": "tsc",
+    "pack": "tsc && electron-builder --dir",
+    "dist": "tsc && node -e \"const fs=require('fs'),p=require('path'); for(const m of ['chess.js','stockfish']){ const src=p.resolve('../../node_modules',m), dst=p.resolve('node_modules',m); if(fs.existsSync(src)) fs.cpSync(src,dst,{recursive:true}); }\" && electron-packager . \"Chess Analysis Overlay\" --platform=win32 --arch=x64 --out=release --overwrite --no-prune --asar.unpack=\"**/stockfish/**\""
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "stockfish": "^19.0.2"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "33.4.11",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2"
+  },
+  "build": {
+    "appId": "com.chessanalysis.desktop",
+    "productName": "Chess Analysis Overlay",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "renderer/**/*"
+    ],
+    "win": {
+      "target": "portable"
+    }
+  }
+}

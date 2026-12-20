@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chess Analysis Overlay</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 14px;
+      font-size: 13px;
+    }
+    h1 { font-size: 16px; font-weight: 700; margin-bottom: 10px; color: #38bdf8; }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+    }
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+    .row:last-child { margin-bottom: 0; }
+    button {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: #0369a1; }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+    button.success { background: #16a34a; }
+    button.success:hover { background: #15803d; }
+    select, input[type="text"], input[type="number"] {
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+    input[type="text"] { width: 100%; }
+    input[type="color"] {
+      width: 30px;
+      height: 24px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    label { font-size: 12px; color: #cbd5e1; display: flex; align-items: center; gap: 6px; }
+    .muted { color: #94a3b8; font-size: 11px; }
+    .status-pill {
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-family: monospace;
+      font-size: 11px;
+      color: #38bdf8;
+      width: 100%;
+      word-break: break-all;
+    }
+    #preview-wrap { display: flex; gap: 10px; align-items: flex-start; }
+    #preview-img {
+      width: 128px;
+      height: 128px;
+      object-fit: contain;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 4px;
+    }
+    #occupancy-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 15px);
+      grid-template-rows: repeat(8, 15px);
+      border: 1px solid #475569;
+    }
+    .sq { width: 15px; height: 15px; display: flex; align-items: center; justify-content: center; font-size: 9px; }
+    .sq.light { background: #cbd5e1; }
+    .sq.dark { background: #475569; }
+    .sq.occ::after { content: '●'; color: #22c55e; }
+  </style>
+</head>
+<body>
+  <h1>Chess Analysis Overlay (Local)</h1>
+
+  <div class="card">
+    <div class="card-title">1. Board Calibration</div>
+    <div class="row">
+      <button id="btn-select-region">Select Board Area</button>
+      <button id="btn-toggle-overlay" class="secondary">Hide Overlay</button>
+      <select id="orientation">
+        <option value="white">White Bottom</option>
+        <option value="black">Black Bottom</option>
+      </select>
+    </div>
+    <div class="row">
+      <span class="muted" id="rect-label">Board: 200, 150 (560x560)</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">2. Live Capture &amp; Stockfish</div>
+    <div class="row">
+      <button id="btn-capture" class="success">Capture Now (Ctrl+Shift+A)</button>
+      <label><input type="checkbox" id="chk-auto" checked /> Auto (1.2s)</label>
+      <button id="btn-reset" class="secondary">Reset Game</button>
+    </div>
+    <div id="preview-wrap" style="margin-bottom: 8px;">
+      <img id="preview-img" alt="Board preview" />
+      <div>
+        <div class="muted" style="margin-bottom: 4px;">Detected 8x8:</div>
+        <div id="occupancy-grid"></div>
+      </div>
+    </div>
+    <div class="row">
+      <span class="muted" id="move-status">Waiting for capture...</span>
+    </div>
+    <div class="row">
+      <input type="text" id="fen-input" placeholder="Paste FEN & press Enter to sync" />
+    </div>
+    <div class="status-pill" id="engine-status">Engine: Ready</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">3. Arrow Customization</div>
+    <div class="row">
+      <label>Arrows (MultiPV):
+        <input type="number" id="cfg-multipv" min="1" max="5" value="2" style="width: 52px;" />
+      </label>
+      <label>Depth:
+        <input type="number" id="cfg-depth" min="6" max="20" value="12" style="width: 56px;" />
+      </label>
+    </div>
+    <div class="row">
+      <label>Best: <input type="color" id="cfg-best-color" value="#22c55e" /></label>
+      <label>Alt: <input type="color" id="cfg-alt-color" value="#38bdf8" /></label>
+      <label><input type="checkbox" id="cfg-show-eval" checked /> Eval Badge</label>
+    </div>
+    <div class="row">
+      <label>Size: <input type="range" id="cfg-thickness" min="6" max="20" value="14" style="width: 85px;" /></label>
+      <label>Opacity: <input type="range" id="cfg-opacity" min="0.3" max="1" step="0.05" value="0.85" style="width: 85px;" /></label>
+    </div>
+  </div>
+
+  <canvas id="work-canvas" width="256" height="256" style="display:none;"></canvas>
+
+  <script>
+    const rectLabel = document.getElementById('rect-label');
+    const orientationEl = document.getElementById('orientation');
+    const btnSelectRegion = document.getElementById('btn-select-region');
+    const btnToggleOverlay = document.getElementById('btn-toggle-overlay');
+    const btnCapture = document.getElementById('btn-capture');
+    const btnReset = document.getElementById('btn-reset');
+    const chkAuto = document.getElementById('chk-auto');
+    const previewImg = document.getElementById('preview-img');
+    const occupancyGrid = document.getElementById('occupancy-grid');
+    const moveStatus = document.getElementById('move-status');
+    const fenInput = document.getElementById('fen-input');
+    const engineStatus = document.getElementById('engine-status');
+
+    const cfgMultiPv = document.getElementById('cfg-multipv');
+    const cfgDepth = document.getElementById('cfg-depth');
+    const cfgBestColor = document.getElementById('cfg-best-color');
+    const cfgAltColor = document.getElementById('cfg-alt-color');
+    const cfgThickness = document.getElementById('cfg-thickness');
+    const cfgOpacity = document.getElementById('cfg-opacity');
+    const cfgShowEval = document.getElementById('cfg-show-eval');
+
+    const workCanvas = document.getElementById('work-canvas');
+    const ctx = workCanvas.getContext('2d', { willReadFrequently: true });
+
+    let overlayVisible = true;
+    let autoTimer = null;
+    let isAnalyzing = false;
+    let lastMoves = [];
+    let currentFen = '';
+
+    function getArrowStyle() {
+      return {
+        bestColor: cfgBestColor.value,
+        altColor: cfgAltColor.value,
+        thickness: Number(cfgThickness.value),
+        opacity: Number(cfgOpacity.value),
+        showEval: cfgShowEval.checked,
+      };
+    }
+
+    function pushOverlay() {
+      window.desktopAPI.updateOverlayArrows({
+        orientation: orientationEl.value,
+        moves: lastMoves,
+        style: getArrowStyle(),
+      });
+    }
+
+    function updateRectLabel(rect) {
+      rectLabel.textContent = `Board: ${rect.x}, ${rect.y} (${rect.width}x${rect.height})`;
+    }
+
+    window.desktopAPI.getBoardRect().then(updateRectLabel);
+    window.desktopAPI.onBoardRectUpdated(updateRectLabel);
+    window.desktopAPI.getFen().then((fen) => {
+      currentFen = fen;
+      fenInput.value = fen;
+      runAnalysis(fen);
+    });
+
+    btnSelectRegion.addEventListener('click', () => window.desktopAPI.openRegionSelector());
+
+    btnToggleOverlay.addEventListener('click', () => {
+      overlayVisible = !overlayVisible;
+      window.desktopAPI.toggleOverlay(overlayVisible);
+      btnToggleOverlay.textContent = overlayVisible ? 'Hide Overlay' : 'Show Overlay';
+    });
+
+    btnReset.addEventListener('click', async () => {
+      currentFen = await window.desktopAPI.resetGame();
+      fenInput.value = currentFen;
+      moveStatus.textContent = 'Game reset to starting position.';
+      await runAnalysis(currentFen);
+    });
+
+    fenInput.addEventListener('keydown', async (e) => {
+      if (e.key === 'Enter') {
+        const res = await window.desktopAPI.setFen(fenInput.value.trim());
+        if (res.ok && res.fen) {
+          currentFen = res.fen;
+          moveStatus.textContent = 'FEN synced manually.';
+          await runAnalysis(currentFen);
+        } else {
+          moveStatus.textContent = 'Invalid FEN!';
+        }
+      }
+    });
+
+    [cfgBestColor, cfgAltColor, cfgThickness, cfgOpacity, cfgShowEval, orientationEl].forEach((el) => {
+      el.addEventListener('input', pushOverlay);
+      el.addEventListener('change', pushOverlay);
+    });
+
+    [cfgMultiPv, cfgDepth].forEach((el) => {
+      el.addEventListener('change', () => {
+        if (currentFen) runAnalysis(currentFen);
+      });
+    });
+
+    async function runAnalysis(fen) {
+      if (isAnalyzing) return;
+      isAnalyzing = true;
+      engineStatus.textContent = 'Engine: Thinking...';
+      try {
+        const moves = await window.desktopAPI.analyzeFen(
+          fen,
+          Number(cfgDepth.value) || 12,
+          Number(cfgMultiPv.value) || 2
+        );
+        lastMoves = moves;
+        pushOverlay();
+        engineStatus.textContent = moves.length
+          ? 'Best: ' + moves.map((m) => `${m.uci} (${m.evalText})`).join(' | ')
+          : 'No legal moves.';
+      } catch (err) {
+        engineStatus.textContent = 'Engine error: ' + String(err);
+      } finally {
+        isAnalyzing = false;
+      }
+    }
+
+    function extractOccupancy(img) {
+      ctx.drawImage(img, 0, 0, 256, 256);
+      occupancyGrid.innerHTML = '';
+      const occ = [];
+
+      for (let r = 0; r < 8; r++) {
+        const row = [];
+        for (let c = 0; c < 8; c++) {
+          const sqEl = document.createElement('div');
+          sqEl.className = 'sq ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+
+          const sx = c * 32 + 8;
+          const sy = r * 32 + 8;
+          const data = ctx.getImageData(sx, sy, 16, 16).data;
+          let sumR = 0, sumG = 0, sumB = 0;
+          const count = 256;
+          for (let i = 0; i < data.length; i += 4) {
+            sumR += data[i];
+            sumG += data[i + 1];
+            sumB += data[i + 2];
+          }
+          const avgR = sumR / count;
+          const avgG = sumG / count;
+          const avgB = sumB / count;
+          let variance = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            variance +=
+              Math.abs(data[i] - avgR) +
+              Math.abs(data[i + 1] - avgG) +
+              Math.abs(data[i + 2] - avgB);
+          }
+          const occupied = variance / count > 22;
+          row.push(occupied);
+          if (occupied) sqEl.classList.add('occ');
+          occupancyGrid.appendChild(sqEl);
+        }
+        occ.push(row);
+      }
+      return occ;
+    }
+
+    async function doCapture() {
+      const res = await window.desktopAPI.captureBoardScreen();
+      if (!res || !res.dataUrl) return;
+      previewImg.src = res.dataUrl;
+
+      const img = new Image();
+      img.onload = async () => {
+        const occ = extractOccupancy(img);
+        const det = await window.desktopAPI.detectMove(occ, orientationEl.value);
+        if (det.moved) {
+          currentFen = det.fen;
+          fenInput.value = det.fen;
+          moveStatus.textContent = `Detected: ${det.lastMoveSan} (${det.confidence}/64)`;
+          await runAnalysis(det.fen);
+        }
+      };
+      img.src = res.dataUrl;
+    }
+
+    btnCapture.addEventListener('click', doCapture);
+    window.desktopAPI.onTriggerCapture(doCapture);
+
+    function startAuto() {
+      if (autoTimer) clearInterval(autoTimer);
+      autoTimer = setInterval(doCapture, 1200);
+    }
+
+    chkAuto.addEventListener('change', () => {
+      if (chkAuto.checked) {
+        doCapture();
+        startAuto();
+      } else if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+    });
+
+    if (chkAuto.checked) {
+      startAuto();
+    }
+  </script>
+</body>
+</html>

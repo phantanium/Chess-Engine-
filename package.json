@@ -1,0 +1,14 @@
+{
+  "name": "chess-analysis-suite",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "npm --workspace=@repo/engine-core test",
+    "build": "npm --workspace=@repo/engine-core run build && npm --workspace=web-analyzer run build && npm --workspace=chrome-extension run build",
+    "dev:web": "npm --workspace=web-analyzer run dev",
+    "build:ext": "npm --workspace=chrome-extension run build"
+  }
+}

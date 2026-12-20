@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Chess Multi-PV & Softmax Overlay",
+  "version": "0.1.0",
+  "description": "Real-time Multi-PV=3 chess analysis arrows with Softmax probability badges.",
+  "permissions": ["storage", "activeTab", "offscreen"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self';"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://lichess.org/*", "https://www.chess.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["stockfish.js", "stockfish.wasm"],
+      "matches": ["https://lichess.org/*", "https://www.chess.com/*"]
+    }
+  ]
+}

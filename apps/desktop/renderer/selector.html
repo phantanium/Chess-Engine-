@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Select Board Area</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background: rgba(15, 23, 42, 0.35);
+      cursor: crosshair;
+      user-select: none;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .hint {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 14px;
+      border: 1px solid rgba(56, 189, 248, 0.5);
+      pointer-events: none;
+    }
+    #selection {
+      position: fixed;
+      border: 2px solid #38bdf8;
+      background: rgba(56, 189, 248, 0.15);
+      display: none;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="hint">Drag a rectangle over your chess board. Press <b>ESC</b> to cancel.</div>
+  <div id="selection"></div>
+  <script>
+    const sel = document.getElementById('selection');
+    let startX = 0, startY = 0, dragging = false;
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        window.desktopAPI.cancelRegionSelector();
+      }
+    });
+
+    window.addEventListener('mousedown', (e) => {
+      dragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      sel.style.left = startX + 'px';
+      sel.style.top = startY + 'px';
+      sel.style.width = '0px';
+      sel.style.height = '0px';
+      sel.style.display = 'block';
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const x = Math.min(startX, e.clientX);
+      const y = Math.min(startY, e.clientY);
+      const w = Math.abs(e.clientX - startX);
+      const h = Math.abs(e.clientY - startY);
+      sel.style.left = x + 'px';
+      sel.style.top = y + 'px';
+      sel.style.width = w + 'px';
+      sel.style.height = h + 'px';
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (!dragging) return;
+      dragging = false;
+      const x = Math.min(startX, e.clientX);
+      const y = Math.min(startY, e.clientY);
+      const width = Math.abs(e.clientX - startX);
+      const height = Math.abs(e.clientY - startY);
+      if (width >= 80 && height >= 80) {
+        window.desktopAPI.sendRegionSelected({ x, y, width, height });
+      } else {
+        sel.style.display = 'none';
+      }
+    });
+  </script>
+</body>
+</html>

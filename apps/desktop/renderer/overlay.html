@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chess Overlay</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      pointer-events: none;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <svg id="overlay-svg" viewBox="0 0 800 800" preserveAspectRatio="none">
+    <defs>
+      <marker id="arrow-best" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
+        <polygon id="arrow-best-poly" points="0 0, 4 2, 0 4" fill="#22c55e" />
+      </marker>
+      <marker id="arrow-alt" markerWidth="4" markerHeight="4" refX="2.5" refY="2" orient="auto">
+        <polygon id="arrow-alt-poly" points="0 0, 4 2, 0 4" fill="#38bdf8" />
+      </marker>
+    </defs>
+    <rect x="2" y="2" width="796" height="796" fill="none" stroke="rgba(56,189,248,0.3)" stroke-width="3" stroke-dasharray="10 8" />
+    <g id="arrows-layer"></g>
+  </svg>
+
+  <script>
+    const arrowsLayer = document.getElementById('arrows-layer');
+    const bestPoly = document.getElementById('arrow-best-poly');
+    const altPoly = document.getElementById('arrow-alt-poly');
+
+    function squareToCenter(square, orientation) {
+      const file = square.charCodeAt(0) - 97;
+      const rank = parseInt(square[1], 10) - 1;
+      const col = orientation === 'black' ? 7 - file : file;
+      const row = orientation === 'black' ? rank : 7 - rank;
+      return {
+        x: col * 100 + 50,
+        y: row * 100 + 50,
+      };
+    }
+
+    function renderArrows(payload) {
+      arrowsLayer.innerHTML = '';
+      if (!payload || !Array.isArray(payload.moves)) return;
+      const orientation = payload.orientation || 'white';
+      const style = payload.style || {};
+      const bestColor = style.bestColor || '#22c55e';
+      const altColor = style.altColor || '#38bdf8';
+      const thickness = Number(style.thickness) || 14;
+      const opacity = style.opacity !== undefined ? Number(style.opacity) : 0.85;
+      const showEval = style.showEval !== false;
+
+      bestPoly.setAttribute('fill', bestColor);
+      altPoly.setAttribute('fill', altColor);
+
+      // Draw alternatives first so best move is on top
+      const ordered = payload.moves
+        .map((m, idx) => ({ m, idx }))
+        .reverse();
+
+      ordered.forEach(({ m, idx }) => {
+        if (!m.uci || m.uci.length < 4) return;
+        const from = m.uci.slice(0, 2);
+        const to = m.uci.slice(2, 4);
+        const p1 = squareToCenter(from, orientation);
+        const p2 = squareToCenter(to, orientation);
+
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const len = Math.hypot(dx, dy);
+        if (len === 0) return;
+
+        const shorten = 20;
+        const ex = p2.x - (dx / len) * shorten;
+        const ey = p2.y - (dy / len) * shorten;
+
+        const isBest = idx === 0;
+        const color = isBest ? bestColor : altColor;
+        const strokeW = isBest ? thickness : Math.max(4, thickness - 4);
+
+        const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+        line.setAttribute('x1', String(p1.x));
+        line.setAttribute('y1', String(p1.y));
+        line.setAttribute('x2', String(ex));
+        line.setAttribute('y2', String(ey));
+        line.setAttribute('stroke', color);
+        line.setAttribute('stroke-opacity', String(isBest ? opacity : Math.max(0.25, opacity - 0.15)));
+        line.setAttribute('stroke-width', String(strokeW));
+        line.setAttribute('stroke-linecap', 'round');
+        line.setAttribute('marker-end', isBest ? 'url(#arrow-best)' : 'url(#arrow-alt)');
+        arrowsLayer.appendChild(line);
+
+        if (showEval && m.evalText) {
+          const badgeX = p2.x;
+          const badgeY = p2.y - 24;
+          const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+          rect.setAttribute('x', String(badgeX - 24));
+          rect.setAttribute('y', String(badgeY - 12));
+          rect.setAttribute('width', '48');
+          rect.setAttribute('height', '22');
+          rect.setAttribute('rx', '6');
+          rect.setAttribute('fill', 'rgba(15, 23, 42, 0.88)');
+          rect.setAttribute('stroke', color);
+          rect.setAttribute('stroke-width', '1.5');
+          arrowsLayer.appendChild(rect);
+
+          const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          text.setAttribute('x', String(badgeX));
+          text.setAttribute('y', String(badgeY + 3));
+          text.setAttribute('text-anchor', 'middle');
+          text.setAttribute('fill', '#f8fafc');
+          text.setAttribute('font-size', '12');
+          text.setAttribute('font-weight', '700');
+          text.textContent = m.evalText;
+          arrowsLayer.appendChild(text);
+        }
+      });
+    }
+
+    window.desktopAPI.onRenderArrows((payload) => {
+      renderArrows(payload);
+    });
+  </script>
+</body>
+</html>
